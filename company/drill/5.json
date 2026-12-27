@@ -1,0 +1,9 @@
+{
+  "title": "Broken: installs, but doesn't work",
+  "change": "good",
+  "expect": { "ships": true, "proof": "basic" },
+  "slots": {
+    "prove": { "plugin": "dummy-half", "version": "1.0.0", "folder": "prove/", "ending": ".mjs", "max_seconds": 60 },
+    "show": null
+  }
+}

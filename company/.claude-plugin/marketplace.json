@@ -1,0 +1,13 @@
+{
+  "name": "practice-line",
+  "description": "Dummy parts for the practice line",
+  "owner": { "name": "practice" },
+  "plugins": [
+    { "name": "dummy-one", "source": "./plugins/dummy-one" },
+    { "name": "dummy-two", "source": "./plugins/dummy-two" },
+    { "name": "dummy-show", "source": "./plugins/dummy-show" },
+    { "name": "dummy-corrupt", "source": "./plugins/dummy-corrupt" },
+    { "name": "dummy-half", "source": "./plugins/dummy-half" },
+    { "name": "dummy-greedy", "source": "./plugins/dummy-greedy" }
+  ]
+}

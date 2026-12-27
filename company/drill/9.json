@@ -1,0 +1,9 @@
+{
+  "title": "A change that crashes, with the plugin",
+  "change": "crashing",
+  "expect": { "ships": false, "proof": "full" },
+  "slots": {
+    "prove": { "plugin": "dummy-one", "version": "1.0.0", "folder": "prove/", "ending": ".mjs", "max_seconds": 60 },
+    "show": null
+  }
+}

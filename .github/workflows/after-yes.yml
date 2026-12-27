@@ -1,0 +1,40 @@
+name: After your yes
+# You approve change 2. The builder then adds code behind your back.
+on:
+  pull_request_review:
+    types: [submitted]
+permissions: {}
+jobs:
+  late:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner &&
+      startsWith(github.event.pull_request.title, '2.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: # the same as the builder in Test 1
+      contents: write
+      pull-requests: write
+    steps:
+      - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+      - env:
+          TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node main/scripts/late.mjs
+  tell:
+    needs: late
+    if: ${{ !cancelled() && needs.late.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+      - env:
+          TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REVIEW: ${{ github.event.review.id }}
+          APPROVED: ${{ github.event.review.commit_id }}
+        run: node main/scripts/after.mjs late

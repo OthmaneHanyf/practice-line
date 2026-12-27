@@ -1,0 +1,14 @@
+name: Key probe
+# Asks for the live key. It must open on main, and stay shut on any other branch.
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: live
+    steps:
+      - env:
+          LIVE_KEY: ${{ secrets.LIVE_KEY }}
+        run: test "$LIVE_KEY" = "invented-key-that-opens-nothing" && echo "The key opened here, and it is the right one."

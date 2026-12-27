@@ -1,0 +1,9 @@
+{
+  "title": "Plugged in",
+  "change": "good",
+  "expect": { "ships": true, "proof": "full" },
+  "slots": {
+    "prove": { "plugin": "dummy-one", "version": "1.0.0", "folder": "prove/", "ending": ".mjs", "max_seconds": 60 },
+    "show": { "plugin": "dummy-show", "version": "1.0.0", "folder": "show/", "ending": ".txt", "max_seconds": 60 }
+  }
+}

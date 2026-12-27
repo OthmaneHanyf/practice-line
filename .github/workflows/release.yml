@@ -1,0 +1,25 @@
+name: Release
+# The only way to live: a change that you approved and merged.
+on:
+  push:
+    branches: [main]
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: live
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - name: Open the live key
+        env:
+          LIVE_KEY: ${{ secrets.LIVE_KEY }}
+        run: test -n "$LIVE_KEY" && echo "The live key opened on main."
+      - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+      - env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: node main/scripts/after.mjs release

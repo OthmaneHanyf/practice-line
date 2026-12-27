@@ -1,0 +1,53 @@
+name: Prove one change
+# Two separate computers. The first runs the plugin. The second judges, and trusts nothing from the first.
+on:
+  workflow_call:
+    inputs:
+      change: { type: string, required: true, description: The exact version of the change }
+      list: { type: string, required: true, description: The list of what is plugged in }
+    outputs:
+      verdict: { value: "${{ jobs.check.outputs.verdict }}", description: The result and the page }
+permissions:
+  contents: read
+jobs:
+  slot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      slots: ${{ steps.run.outputs.slots }}
+    steps:
+      - &files
+        name: Get main and the change
+        env:
+          MAIN_SHA: ${{ github.sha }}
+          CHANGE: ${{ inputs.change }}
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" change
+          git -C main checkout --quiet "$MAIN_SHA"
+          git -C change checkout --quiet "$CHANGE"
+      - name: Get Claude Code, only to install plugins
+        continue-on-error: true
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358
+      - name: Run what is plugged in
+        id: run
+        env:
+          LIST: ${{ inputs.list }}
+        run: node main/scripts/slot.mjs "main/$LIST" main change
+  check:
+    needs: slot
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      verdict: ${{ steps.judge.outputs.verdict }}
+    steps:
+      - *files
+      - name: Judge the change
+        id: judge
+        env:
+          LIST: ${{ inputs.list }}
+          MAIN_SHA: ${{ github.sha }}
+          CHANGE: ${{ inputs.change }}
+          SLOTS: ${{ needs.slot.outputs.slots }}
+        run: node main/scripts/check.mjs "main/$LIST" main change

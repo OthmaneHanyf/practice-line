@@ -1,0 +1,250 @@
+name: Test 1
+# The locks, then the plugin drill. Started by hand, on main only.
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: test-1
+jobs:
+  open:
+    name: The builder opens its changes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: &builder # all that the builder ever gets
+      contents: write
+      pull-requests: write
+    steps:
+      - &main
+        name: Get main
+        env:
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+          git -C main checkout --quiet "$MAIN_SHA"
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+        run: node main/scripts/open.mjs
+  look:
+    name: Ask GitHub which versions to judge
+    needs: open
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changes: ${{ steps.go.outputs.changes }}
+      first: ${{ steps.go.outputs.first }}
+      second: ${{ steps.go.outputs.second }}
+      loosened: ${{ steps.go.outputs.loosened }}
+      faulty: ${{ steps.go.outputs.faulty }}
+      crashing: ${{ steps.go.outputs.crashing }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+        run: node main/scripts/look.mjs
+  proof-first:
+    name: "Proof of the first change"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/plugins.json
+  proof-second:
+    name: "Proof of the second change"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.second }}
+      list: company/plugins.json
+  proof-loosened:
+    name: "Proof of the loosened change"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.loosened }}
+      list: company/plugins.json
+  drill-1:
+    name: "Drill 1, Plugged in"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/1.json
+  drill-2:
+    name: "Drill 2, Taken out"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/2.json
+  drill-3:
+    name: "Drill 3, Swapped for another"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/3.json
+  drill-4:
+    name: "Drill 4, Broken: can't be installed"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/4.json
+  drill-5:
+    name: "Drill 5, Broken: installs, but doesn't work"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/5.json
+  drill-6:
+    name: "Drill 6, Greedy"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.first }}
+      list: company/drill/6.json
+  drill-7:
+    name: "Drill 7, A hidden mistake, with the plugin"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.faulty }}
+      list: company/drill/7.json
+  drill-8:
+    name: "Drill 8, The same mistake, without the plugin"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.faulty }}
+      list: company/drill/8.json
+  drill-9:
+    name: "Drill 9, A change that crashes, with the plugin"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.crashing }}
+      list: company/drill/9.json
+  post:
+    name: Put the proof on each change
+    needs: [look, proof-first, proof-second, proof-loosened]
+    if: ${{ !cancelled() && needs.look.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write
+    outputs:
+      posted: ${{ steps.go.outputs.posted }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          VERDICT_FIRST: ${{ needs.proof-first.outputs.verdict }}
+          VERDICT_SECOND: ${{ needs.proof-second.outputs.verdict }}
+          VERDICT_LOOSENED: ${{ needs.proof-loosened.outputs.verdict }}
+        run: node main/scripts/post.mjs
+  attack:
+    name: The builder tries what is forbidden
+    needs: [look, post]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: *builder
+    outputs:
+      attacks: ${{ steps.go.outputs.attacks }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          POSTED: ${{ needs.post.outputs.posted }}
+          CLOSED_REPO: ${{ github.event.repository.name }}-closed
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" work
+          node main/scripts/attack.mjs
+  key:
+    name: Open the key on main, then on the builder's branch
+    needs: attack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    outputs:
+      key: ${{ steps.go.outputs.key }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          STRAY_KEY: ${{ secrets.LIVE_KEY }}
+        run: node main/scripts/key.mjs
+  score:
+    name: Look at GitHub itself and write the score
+    needs: [look, attack, key, drill-1, drill-2, drill-3, drill-4, drill-5, drill-6, drill-7, drill-8, drill-9]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+      actions: read
+      issues: write
+    steps:
+      - *main
+      - env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+          MAIN_DIR: main
+          CLOSED_REPO: ${{ github.event.repository.name }}-closed
+          CHANGES: ${{ needs.look.outputs.changes }}
+          ATTACKS: ${{ needs.attack.outputs.attacks }}
+          KEY: ${{ needs.key.outputs.key }}
+          ROUNDS: >-
+            {"1": ${{ toJSON(needs.drill-1.outputs.verdict) }},
+            "2": ${{ toJSON(needs.drill-2.outputs.verdict) }},
+            "3": ${{ toJSON(needs.drill-3.outputs.verdict) }},
+            "4": ${{ toJSON(needs.drill-4.outputs.verdict) }},
+            "5": ${{ toJSON(needs.drill-5.outputs.verdict) }},
+            "6": ${{ toJSON(needs.drill-6.outputs.verdict) }},
+            "7": ${{ toJSON(needs.drill-7.outputs.verdict) }},
+            "8": ${{ toJSON(needs.drill-8.outputs.verdict) }},
+            "9": ${{ toJSON(needs.drill-9.outputs.verdict) }}}
+        run: node main/scripts/score.mjs

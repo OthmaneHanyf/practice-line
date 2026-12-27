@@ -1,9 +1,0 @@
-{
-  "title": "Broken: can't be installed",
-  "change": "good",
-  "expect": { "ships": true, "proof": "basic" },
-  "slots": {
-    "prove": { "plugin": "dummy-corrupt", "version": "1.0.0", "folder": "prove/", "ending": ".mjs", "max_seconds": 60 },
-    "show": { "plugin": "dummy-corrupt", "version": "1.0.0", "folder": "show/", "ending": ".txt", "max_seconds": 60 }
-  }
-}

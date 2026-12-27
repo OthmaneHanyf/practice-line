@@ -1,9 +1,0 @@
-{
-  "title": "The same mistake, without the plugin",
-  "change": "faulty",
-  "expect": { "ships": true, "proof": "basic" },
-  "slots": {
-    "prove": null,
-    "show": null
-  }
-}

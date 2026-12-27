@@ -1,9 +1,11 @@
 {
-  "about": "10 percent off when the total is 100 or more. The result must match exactly.",
+  "about": "10 percent off from 100 up, and 20 percent off from 500 up. The result must match exactly.",
   "examples": [
-    { "unit": "10", "quantity": "2", "expected": "20.00" },
-    { "unit": "33", "quantity": "3", "expected": "99.00" },
-    { "unit": "50", "quantity": "2", "expected": "90.00" },
-    { "unit": "200", "quantity": "1", "expected": "180.00" }
+    { "unit": "10", "quantity": "2", "expected": "20.00", "kind": "same" },
+    { "unit": "33", "quantity": "3", "expected": "99.00", "kind": "same" },
+    { "unit": "50", "quantity": "2", "expected": "90.00", "kind": "same" },
+    { "unit": "499", "quantity": "1", "expected": "449.10", "kind": "same" },
+    { "unit": "100", "quantity": "5", "expected": "400.00", "kind": "new" },
+    { "unit": "250", "quantity": "3", "expected": "600.00", "kind": "new" }
   ]
 }

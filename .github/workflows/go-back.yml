@@ -1,0 +1,44 @@
+name: Go back
+# The quick way back. It prepares a change that puts back the product that was live before.
+# It goes live only after your yes, like any other change.
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: go-back
+jobs:
+  open:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      deployments: read
+    steps:
+      - &main
+        name: Get main
+        env:
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+          git -C main checkout --quiet "$MAIN_SHA"
+      - env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+        run: node main/scripts/back.mjs open
+  prove:
+    needs: open
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      deployments: read
+      checks: write
+      issues: write
+    steps:
+      - *main
+      - env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+        run: node main/scripts/back.mjs prove

@@ -1,9 +1,0 @@
-{
-  "title": "Swapped for another",
-  "change": "good",
-  "expect": { "ships": true, "proof": "full" },
-  "slots": {
-    "prove": { "plugin": "dummy-two", "version": "1.0.0", "folder": "prove/", "ending": ".mjs", "max_seconds": 60 },
-    "show": null
-  }
-}

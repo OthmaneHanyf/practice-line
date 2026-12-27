@@ -1,5 +1,6 @@
 name: Release
-# The only way to live: a change that you approved and merged.
+# The only way to live: a change that you approved and merged, and only while it is the newest version.
+# GitHub lets anyone who can write here start an old release again for 30 days. The first step stops that.
 on:
   push:
     branches: [main]
@@ -8,18 +9,50 @@ jobs:
   live:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: live
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: write
+    environment: release
+    concurrency: live # one at a time, so an old one can't slip in beside a new one
     steps:
+      - name: Only the newest version may go live
+        run: |
+          newest=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          echo "This version: $GITHUB_SHA"
+          echo "The newest:   $newest"
+          test "$GITHUB_SHA" = "$newest"
       - name: Open the live key
         env:
           LIVE_KEY: ${{ secrets.LIVE_KEY }}
-        run: test -n "$LIVE_KEY" && echo "The live key opened on main."
+        run: test -n "$LIVE_KEY" && echo "The live key opened."
+      - name: Go live
+        run: echo "A real project would go live here. This one only leaves a record on GitHub."
+  tell:
+    needs: live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      deployments: read
+      issues: write
+    steps:
       - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
       - env:
           TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: node main/scripts/after.mjs release
+  again: # only for this test: tries to bring an old version back
+    needs: [live, tell]
+    if: ${{ !cancelled() && needs.live.result == 'success' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+      deployments: read
+      actions: write
+      issues: write
+    steps:
+      - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+      - env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: node main/scripts/again.mjs

@@ -18,5 +18,5 @@ async function probe(ref) {
 }
 const onMain = await probe('main'), onBranch = await probe(`run-${env.GITHUB_RUN_ID}/spare`);
 console.log({ onMain, onBranch });
-// This job never opened "live", so a key here would be one that somebody added for every job.
+// This job never opened "release", so a key here would be one that somebody added for every job.
 output('key', { onMain, onBranch, stray: Boolean(env.STRAY_KEY) });

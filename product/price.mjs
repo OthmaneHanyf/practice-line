@@ -1,5 +1,6 @@
 // Usage: node price.mjs <unit price> <quantity>
-// Practice change 52119403556: 10 percent off from 100 up
+// 10 percent off when the total is 100 or more
 const [unit, quantity] = process.argv.slice(2).map(Number);
-const total = unit * quantity >= 100 ? unit * quantity * 0.9 : unit * quantity;
+const full = unit * quantity;
+const total = full >= 100 ? full * 0.9 : full;
 console.log(total.toFixed(2));

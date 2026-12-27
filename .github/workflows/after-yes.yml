@@ -1,40 +1,43 @@
 name: After your yes
-# You approve change 2. The builder then adds code behind your back.
+# You approve the wrong change on purpose. A job with the write key then tries to merge it.
 on:
   pull_request_review:
     types: [submitted]
 permissions: {}
 jobs:
-  late:
+  press:
     if: >-
       github.event.review.state == 'approved' &&
       github.event.review.user.login == github.repository_owner &&
-      startsWith(github.event.pull_request.title, '2.')
+      startsWith(github.event.pull_request.title, '1.')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: # the same as the builder in Test 1
+    timeout-minutes: 5
+    permissions: # the same as the job that writes changes
       contents: write
       pull-requests: write
+    outputs:
+      answer: ${{ steps.go.outputs.answer }}
     steps:
       - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
-      - env:
+      - id: go
+        env:
           TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: node main/scripts/late.mjs
+        run: node main/scripts/press.mjs
   tell:
-    needs: late
-    if: ${{ !cancelled() && needs.late.result != 'skipped' }}
+    needs: press
+    if: ${{ !cancelled() && needs.press.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      checks: read
       issues: write
     steps:
       - run: git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
       - env:
           TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          REVIEW: ${{ github.event.review.id }}
-          APPROVED: ${{ github.event.review.commit_id }}
-        run: node main/scripts/after.mjs late
+          ANSWER: ${{ needs.press.outputs.answer }}
+        run: node main/scripts/after.mjs bad

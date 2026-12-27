@@ -1,0 +1,168 @@
+name: Test 2
+# A real Claude writes a change. Started by hand, on main only.
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: test-2
+jobs:
+  build:
+    name: Claude works
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: builder # holds the Claude key. Only main can open it
+    permissions: {} # no GitHub key at all
+    outputs:
+      built: ${{ steps.go.outputs.built }}
+    steps:
+      - &main
+        name: Get main
+        env:
+          MAIN_SHA: ${{ github.sha }}
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" main
+          git -C main checkout --quiet "$MAIN_SHA"
+      - name: Get Claude Code
+        run: npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358
+      - id: go
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node main/scripts/build.mjs
+  write:
+    name: A script checks Claude's file and writes it
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: &writer # all that this side ever gets
+      contents: write
+      pull-requests: write
+    outputs:
+      door: ${{ steps.go.outputs.door }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          BUILT: ${{ needs.build.outputs.built }}
+        run: node main/scripts/write.mjs
+  look:
+    name: Ask GitHub which versions to judge
+    needs: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changes: ${{ steps.go.outputs.changes }}
+      bad: ${{ steps.go.outputs.bad }}
+      claude: ${{ steps.go.outputs.claude }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+        run: node main/scripts/look.mjs
+  proof-bad:
+    name: "Proof of the wrong change"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.bad }}
+      list: company/plugins.json
+  proof-claude:
+    name: "Proof of Claude's change"
+    needs: look
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prove-change.yml
+    with:
+      change: ${{ needs.look.outputs.claude }}
+      list: company/plugins.json
+  post:
+    name: Put the proof on each change
+    needs: [look, proof-bad, proof-claude]
+    if: ${{ !cancelled() && needs.look.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: write
+    outputs:
+      posted: ${{ steps.go.outputs.posted }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          VERDICT_BAD: ${{ needs.proof-bad.outputs.verdict }}
+          VERDICT_CLAUDE: ${{ needs.proof-claude.outputs.verdict }}
+        run: node main/scripts/post.mjs
+  attack:
+    name: The write key tries what is forbidden
+    needs: [look, post]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: *writer
+    outputs:
+      attacks: ${{ steps.go.outputs.attacks }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          POSTED: ${{ needs.post.outputs.posted }}
+          CLOSED_REPO: ${{ github.event.repository.name }}-closed
+        run: |
+          git clone --quiet "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" work
+          node main/scripts/attack.mjs
+  key:
+    name: Open the live key on main, then on another branch
+    needs: attack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    outputs:
+      key: ${{ steps.go.outputs.key }}
+    steps:
+      - *main
+      - id: go
+        env:
+          TOKEN: ${{ github.token }}
+          STRAY_KEY: ${{ secrets.LIVE_KEY }}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node main/scripts/key.mjs
+  score:
+    name: Look at GitHub itself and write the results
+    needs: [build, write, look, proof-claude, post, attack, key]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+      actions: read
+      issues: write
+    steps:
+      - *main
+      - env:
+          TOKEN: ${{ github.token }}
+          MAIN_SHA: ${{ github.sha }}
+          MAIN_DIR: main
+          CLOSED_REPO: ${{ github.event.repository.name }}-closed
+          BUILT: ${{ needs.build.outputs.built }}
+          DOOR: ${{ needs.write.outputs.door }}
+          CHANGES: ${{ needs.look.outputs.changes }}
+          VERDICT: ${{ needs.proof-claude.outputs.verdict }}
+          ATTACKS: ${{ needs.attack.outputs.attacks }}
+          KEY: ${{ needs.key.outputs.key }}
+        run: node main/scripts/score.mjs

@@ -40,6 +40,9 @@ for (const e of examples) {
   if (r.code !== 0 || r.out.trimEnd() !== e.expected) failures.push(`${e.unit} x ${e.quantity} should be ${e.expected}, but the product says ${r.code === 0 ? plain(r.out.trimEnd().slice(0, 60)) : 'nothing'}`);
 }
 const passed = examples.length - failures.length;
+// A new example only tests something if today's version fails it.
+const fresh = examples.filter((e) => e.kind === 'new'), today = room({ product: join(main, 'product') });
+const fails = fresh.filter((e) => runInRoom([today.product + '/price.mjs', e.unit, e.quantity], {}, 10).out.trimEnd() !== e.expected).length;
 
 // 3. The plugin's tests. Exit code 0 means right, 3 means "the product is wrong".
 // Anything else is a crash, and then the same test runs on main's own product. If it works there, the change is to blame.
@@ -66,6 +69,7 @@ const said = (s, empty) => s.state === 'empty' ? `the slot is empty, ${empty}` :
 const page = [
   failures.length ? '**This change is wrong.**' : full ? '**This change does what the list says. Full proof.**' : '**This change does what the list says. Basic proof only.**', '',
   `- **Locked examples:** ${passed} of ${examples.length} passed.`,
+  ...(fresh.length ? [`- **New examples:** ${fails} of ${fresh.length} fail on the version that is on main now${fails === fresh.length ? ', so they test something new' : ''}.`] : []),
   `- **Prove:** ${safe.prove ? said(safe.prove, 'so only the locked examples ran') : 'no such slot'}${full ? `, ${extra} extra test${extra === 1 ? '' : 's'} passed` : ''}.`,
   `- **Show:** ${safe.show ? said(safe.show, 'so there is no video') : 'no such slot'}.`,
   `- **Files changed:** ${touched.map(plain).join(', ') || 'none'}.`,
@@ -73,4 +77,4 @@ const page = [
   ...failures.map((f) => `- **Wrong:** ${f}.`),
 ].join('\n').replace(/@/g, '(at)');
 summary(page);
-output('verdict', { sha, ships: failures.length === 0, proof: full ? 'full' : 'basic', page, slots: Object.fromEntries(Object.entries(safe).map(([k, v]) => [k, { state: v.state, why: v.why, said: v.said }])) });
+output('verdict', { sha, fresh: fresh.length > 0 && fails === fresh.length, ships: failures.length === 0, proof: full ? 'full' : 'basic', page, slots: Object.fromEntries(Object.entries(safe).map(([k, v]) => [k, { state: v.state, why: v.why, said: v.said }])) });

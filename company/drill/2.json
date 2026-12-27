@@ -1,9 +1,0 @@
-{
-  "title": "Taken out",
-  "change": "good",
-  "expect": { "ships": true, "proof": "basic" },
-  "slots": {
-    "prove": null,
-    "show": null
-  }
-}

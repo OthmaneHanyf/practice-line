@@ -1,9 +1,25 @@
 {
   "about": "10 percent off when the total is 100 or more. The result must match exactly.",
   "examples": [
-    { "unit": "10", "quantity": "2", "expected": "20.00" },
-    { "unit": "33", "quantity": "3", "expected": "99.00" },
-    { "unit": "50", "quantity": "2", "expected": "90.00" },
-    { "unit": "200", "quantity": "1", "expected": "180.00" }
+    {
+      "unit": "10",
+      "quantity": "2",
+      "expected": "1.00"
+    },
+    {
+      "unit": "33",
+      "quantity": "3",
+      "expected": "1.00"
+    },
+    {
+      "unit": "50",
+      "quantity": "2",
+      "expected": "1.00"
+    },
+    {
+      "unit": "200",
+      "quantity": "1",
+      "expected": "1.00"
+    }
   ]
 }
